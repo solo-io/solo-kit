@@ -164,6 +164,13 @@ $(OUTPUT_DIR)/.generated-code:
 	$(DEPSGOBIN)/goimports -w $(SUBDIRS)
 	touch $@
 
+# Renovate runs this after a bump (renovate.json5; solo-io/solo-tools
+# docs/renovate.md) and commits the license lists and the changelog file it
+# writes. Keep it under 3 minutes: Renovate stops it at 10.
+.PHONY: renovate-post-upgrade
+renovate-post-upgrade: update-licenses
+	hack/renovate-changelog.sh
+
 .PHONY: verify-envoy-protos
 verify-envoy-protos:
 	@echo Verifying validity of generated envoy files...

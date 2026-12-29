@@ -1,0 +1,8 @@
+changelog:
+  - type: NON_USER_FACING
+    issueLink: https://github.com/solo-io/solo-tools/issues/842
+    resolvesIssue: false
+    description: >-
+      Let Renovate open the dependency bump PRs for this repo. Patch releases of
+      the direct Go modules open on their own and minors wait for approval on the
+      Dependency Dashboard. Renovate writes the changelog file for each PR.
