@@ -1,0 +1,104 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  // Bumps the direct Go modules on main. Renovate runs from solo-io/solo-tools
+  // (docs/renovate.md there), which also sets the shared defaults.
+  //
+  // solo-kit is a library: each version in go.mod is a minimum forced on every
+  // importer. Patches open on their own; anything bigger waits for approval on
+  // the Dependency Dashboard.
+
+  enabledManagers: ['gomod'],
+  vulnerabilityAlerts: { enabled: false },
+  postUpdateOptions: ['gomodTidy'],
+  labels: ['dependencies'],
+
+  // Otherwise a waiting minor hides the patch that is available now.
+  separateMinorPatch: true,
+
+  // Skips versions that need a newer Go minor, which would raise the go line for
+  // every importer. A newer Go patch version still gets through.
+  constraintsFiltering: 'strict',
+
+  // These bots push to open PRs: changelog-bot moves changelog files after a
+  // release, bulldozer merges main in ("keep pr updated" label). Without this,
+  // Renovate would treat the branch as edited by a person and stop updating it.
+  gitIgnoredAuthors: [
+    'changelog-bot',
+    '52005439+solo-changelog-bot[bot]@users.noreply.github.com',
+    '48420018+soloio-bulldozer[bot]@users.noreply.github.com',
+  ],
+
+  // build-bot fails if the license lists (ci/oss_compliance) do not match go.mod,
+  // and changelog-bot wants one changelog file on every PR. Renovate writes the
+  // list of bumps to a file for hack/renovate-changelog.sh.
+  postUpgradeTasks: {
+    commands: ['make renovate-post-upgrade'],
+    installTools: { golang: {} },
+    dataFileTemplate: '{"branch":"{{{branchName}}}","bumps":[{{#each upgrades}}{{#unless @first}},{{/unless}}{"name":"{{{depName}}}","to":"{{#if newVersion}}{{{newVersion}}}{{else}}{{{newValue}}}{{/if}}"}{{/each}}]}',
+    fileFilters: ['changelog/**', 'ci/oss_compliance/osa_*.md'],
+    executionMode: 'branch',
+  },
+
+  packageRules: [
+    {
+      description: 'Minors can break importers: each one waits for approval',
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['minor'],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: 'Go module patches: one PR',
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['patch'],
+      groupName: 'Go modules',
+    },
+    {
+      // Its patches raise much more: v0.30.4 needs a newer Go patch version and
+      // newer grpc and go-control-plane minors than v0.30.0.
+      description: 'go-utils patches wait for approval too',
+      matchManagers: ['gomod'],
+      matchDepNames: ['github.com/solo-io/go-utils'],
+      groupName: null,
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: 'Kubernetes modules are released together',
+      matchManagers: ['gomod'],
+      matchDepNames: ['k8s.io/**'],
+      groupName: 'Kubernetes modules',
+    },
+    {
+      description: 'The go-control-plane modules are released together',
+      matchManagers: ['gomod'],
+      matchDepNames: ['github.com/envoyproxy/go-control-plane{/,}**'],
+      groupName: 'go-control-plane',
+    },
+    {
+      // The replace decides what is built here, so a bump of the require line
+      // would only raise the minimum for importers, untested.
+      description: 'Modules overridden by a replace directive',
+      matchManagers: ['gomod'],
+      matchDepNames: ['github.com/hashicorp/consul/api', 'github.com/iancoleman/strcase'],
+      enabled: false,
+    },
+    {
+      description: 'Replace directives are deliberate pins',
+      matchManagers: ['gomod'],
+      matchDepTypes: ['replace'],
+      enabled: false,
+    },
+    {
+      description: 'Commit pins (pseudo-versions) are moved by hand',
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['digest'],
+      enabled: false,
+    },
+    {
+      // Moved together with the builder images in cloudbuild.yaml.
+      description: 'The Go version is moved by hand',
+      matchManagers: ['gomod'],
+      matchDepTypes: ['golang', 'toolchain'],
+      enabled: false,
+    },
+  ],
+}
